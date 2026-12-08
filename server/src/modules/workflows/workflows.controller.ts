@@ -78,6 +78,24 @@ export async function executeWorkflowController(req: Request, res: Response): Pr
   const user = req.authUser!;
   try {
     const workflow = await executeWorkflowForUser(String(req.params.id), user.id, user.role);
+    if (workflow.status === 'FAILED') {
+      const statusByCode: Record<string, number> = {
+        PERMISSION_DENIED: 403,
+        TRANSACTION_NOT_FOUND: 404,
+        TRANSACTION_INELIGIBLE: 409,
+      };
+      const statusCode = (workflow.errorCode && statusByCode[workflow.errorCode]) || 409;
+      res.status(statusCode).json({
+        success: false,
+        error: {
+          code: workflow.errorCode || 'WORKFLOW_EXECUTION_FAILED',
+          message: workflow.error || 'Workflow execution failed',
+        },
+        data: { workflow },
+      });
+      return;
+    }
+
     res.status(200).json({ success: true, data: { workflow } });
   } catch (error) {
     if (handleWorkflowError(res, error)) return;

@@ -6,7 +6,7 @@ process.env.JWT_SECRET = 'test_jwt_secret_at_least_32_characters_long';
 process.env.JWT_EXPIRES_IN = '1h';
 process.env.AUTH_COOKIE_NAME = 'navora_auth';
 process.env.CSRF_COOKIE_NAME = 'navora_csrf';
-process.env.MOCK_AI = 'true';
+process.env.AI_PROVIDER = 'mock';
 
 import { MongoMemoryServer } from 'mongodb-memory-server';
 import mongoose from 'mongoose';

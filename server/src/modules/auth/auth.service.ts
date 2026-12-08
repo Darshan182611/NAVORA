@@ -3,9 +3,24 @@ import { CookieOptions } from 'express';
 import jwt, { SignOptions } from 'jsonwebtoken';
 import { env } from '../../config/env';
 import { getPermissionsForRole, Permission } from '../../config/permissions';
+import { SessionModel } from '../../models/Session.model';
 import { UserModel, UserRole, UserStatus } from '../../models/User.model';
 import { verifyPasswordScrypt } from '../../utils/password';
 import { recordAuditEvent } from '../audit/audit.service';
+
+const UNIT_MS: Record<string, number> = {
+  s: 1000,
+  m: 60_000,
+  h: 3_600_000,
+  d: 86_400_000,
+  w: 604_800_000,
+};
+
+function parseExpiresInMs(expiresIn: string): number {
+  const match = /^(\d+)(s|m|h|d|w)$/i.exec(expiresIn.trim());
+  if (!match) return 24 * 60 * 60 * 1000;
+  return Number(match[1]) * UNIT_MS[match[2].toLowerCase()];
+}
 
 export interface PublicUser {
   id: string;
@@ -32,10 +47,11 @@ export function generateCsrfToken(): string {
 
 export function getAuthCookieOptions(): CookieOptions {
   const isProd = env.NODE_ENV === 'production';
+  const sameSite = env.COOKIE_SAME_SITE ?? (isProd ? 'strict' : 'lax');
   return {
     httpOnly: true,
-    secure: isProd,
-    sameSite: isProd ? 'strict' : 'lax',
+    secure: isProd || sameSite === 'none',
+    sameSite,
     path: '/',
     maxAge: 24 * 60 * 60 * 1000,
   };
@@ -43,10 +59,11 @@ export function getAuthCookieOptions(): CookieOptions {
 
 export function getCsrfCookieOptions(): CookieOptions {
   const isProd = env.NODE_ENV === 'production';
+  const sameSite = env.COOKIE_SAME_SITE ?? (isProd ? 'strict' : 'lax');
   return {
     httpOnly: false,
-    secure: isProd,
-    sameSite: isProd ? 'strict' : 'lax',
+    secure: isProd || sameSite === 'none',
+    sameSite,
     path: '/',
     maxAge: 24 * 60 * 60 * 1000,
   };
@@ -88,11 +105,22 @@ export async function loginUser(
     throw new AuthError(403, 'ACCOUNT_DISABLED', 'Account is disabled');
   }
 
+  const sessionId = crypto.randomUUID();
+  const expiresAt = new Date(Date.now() + parseExpiresInMs(env.JWT_EXPIRES_IN));
+
+  await SessionModel.create({
+    sessionId,
+    userId: user._id,
+    expiresAt,
+    revokedAt: null,
+  });
+
   const signOptions: SignOptions = {
     algorithm: 'HS256',
     expiresIn: env.JWT_EXPIRES_IN as SignOptions['expiresIn'],
     issuer: 'navora-api',
     audience: 'navora-client',
+    jwtid: sessionId,
   };
 
   const token = jwt.sign(

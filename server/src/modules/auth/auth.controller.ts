@@ -1,6 +1,7 @@
 import { Request, Response } from 'express';
 import { env } from '../../config/env';
 import { getPermissionsForRole } from '../../config/permissions';
+import { SessionModel } from '../../models/Session.model';
 import { recordAuditEvent } from '../audit/audit.service';
 import { LoginInput } from './auth.schema';
 import {
@@ -55,6 +56,13 @@ export async function loginController(req: Request, res: Response): Promise<void
 }
 
 export async function logoutController(req: Request, res: Response): Promise<void> {
+  if (req.authSessionId) {
+    await SessionModel.updateOne(
+      { sessionId: req.authSessionId, revokedAt: null },
+      { $set: { revokedAt: new Date() } },
+    );
+  }
+
   if (req.authUser) {
     await recordAuditEvent({
       userId: req.authUser.id,

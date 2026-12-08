@@ -99,6 +99,12 @@ export function IntentProcessingPage() {
       setExecutedWorkflow(wf);
     } catch (err) {
       setError(normalizeApiError(err).message);
+      try {
+        const refreshed = await getWorkflowById(activeWorkflowId);
+        setExecutedWorkflow(refreshed);
+      } catch {
+        // Keep primary execution error message
+      }
     } finally {
       setActing(false);
     }

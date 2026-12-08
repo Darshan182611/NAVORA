@@ -32,6 +32,11 @@ export function createApp() {
 
   app.use(cookieParser());
   app.use(express.json({ limit: '100kb' }));
+  app.use('/api', (_req, res, next) => {
+    res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, private');
+    res.setHeader('Pragma', 'no-cache');
+    next();
+  });
   app.use('/api', apiRateLimiter);
 
   app.get('/api/v1/health', (_req, res) => {
@@ -45,6 +50,7 @@ export function createApp() {
         service: 'navora-server',
         environment: env.NODE_ENV,
         db: dbStatus,
+        aiMode: env.AI_PROVIDER === 'mock' ? 'demo_fallback' : 'gemini_live',
         locale: {
           currency: env.DEFAULT_CURRENCY,
           timezone: env.DEFAULT_TIMEZONE,
@@ -69,7 +75,18 @@ export function createApp() {
     });
   });
 
-  app.use((err: Error, _req: Request, res: Response, _next: NextFunction) => {
+  app.use((err: Error & { status?: number; statusCode?: number; type?: string }, _req: Request, res: Response, _next: NextFunction) => {
+    if (err.type === 'entity.parse.failed' || (err instanceof SyntaxError && err.status === 400)) {
+      res.status(400).json({
+        success: false,
+        error: {
+          code: 'INVALID_JSON',
+          message: 'Malformed JSON request body',
+        },
+      });
+      return;
+    }
+
     if (err.message === 'CORS_ORIGIN_NOT_ALLOWED') {
       res.status(403).json({
         success: false,

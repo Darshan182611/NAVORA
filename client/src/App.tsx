@@ -3,6 +3,7 @@ import { ApprovalCenterPage } from './features/approvals/ApprovalCenterPage';
 import { WorkflowAuditHistoryPage } from './features/audit/WorkflowAuditHistoryPage';
 import { LoginPage } from './features/auth/LoginPage';
 import { CommandCenterPage } from './features/command-center/CommandCenterPage';
+import { LandingPage } from './features/landing/LandingPage';
 import { PaymentInvestigationPage } from './features/payments/PaymentInvestigationPage';
 import { ProductComparisonPage } from './features/products/ProductComparisonPage';
 import { IntentProcessingPage } from './features/workflows/IntentProcessingPage';
@@ -13,9 +14,10 @@ export default function App() {
   return (
     <AuthProvider>
       <Routes>
+        <Route path="/" element={<LandingPage />} />
         <Route path="/login" element={<LoginPage />} />
         <Route element={<ProtectedRoute />}>
-          <Route path="/" element={<CommandCenterPage />} />
+          <Route path="/console" element={<CommandCenterPage />} />
           <Route path="/intent" element={<IntentProcessingPage />} />
           <Route path="/products" element={<ProductComparisonPage />} />
           <Route path="/payments" element={<PaymentInvestigationPage />} />

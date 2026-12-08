@@ -25,3 +25,42 @@
     transition-duration: 0.01ms !important;
   }
 }
+
+@keyframes navora-drift {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  50% {
+    transform: translate3d(18px, -14px, 0) scale(1.04);
+  }
+}
+
+@keyframes navora-float {
+  0%,
+  100% {
+    transform: translateY(0px);
+  }
+  50% {
+    transform: translateY(-6px);
+  }
+}
+
+@keyframes navora-flow-dash {
+  to {
+    stroke-dashoffset: -24;
+  }
+}
+
+.animate-navora-drift {
+  animation: navora-drift 14s ease-in-out infinite;
+}
+
+.animate-navora-float {
+  animation: navora-float 6s ease-in-out infinite;
+}
+
+.animate-navora-flow {
+  stroke-dasharray: 6 6;
+  animation: navora-flow-dash 1.8s linear infinite;
+}

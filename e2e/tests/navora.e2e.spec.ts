@@ -13,7 +13,40 @@ async function logout(page: Page) {
   await expect(page).toHaveURL(/\/login$/);
 }
 
-test.describe('NAVORA Stage D End-to-End Verification', () => {
+test.describe('NAVORA Stage D & Landing Page End-to-End Verification', () => {
+  test('Public Landing Page: loads at /, Open Console navigates to /login, mobile nav & reduced-motion work without overflow', async ({
+    page,
+  }) => {
+    const pageErrors: string[] = [];
+    page.on('pageerror', (err) => pageErrors.push(err.message));
+
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await page.goto('/');
+
+    await expect(page.getByRole('heading', { name: 'Navigate by Intent.', exact: true })).toBeVisible();
+    await expect(page.getByText(/PROTECTED BRANCH \(CONDITIONAL\)/i)).toBeVisible();
+    await expect(page.getByText(/SIMULATED DEMO DATA/i)).toBeVisible();
+
+    for (const vp of [
+      { width: 1440, height: 900 },
+      { width: 768, height: 1024 },
+      { width: 375, height: 812 },
+    ]) {
+      await page.setViewportSize(vp);
+      const overflow = await page.evaluate(
+        () => document.documentElement.scrollWidth > window.innerWidth,
+      );
+      expect(overflow).toBe(false);
+    }
+
+    await page.getByRole('button', { name: 'Open navigation menu' }).click();
+    await expect(page.getByRole('button', { name: 'Close navigation menu' })).toBeVisible();
+    await page.getByRole('link', { name: /Open Console/i }).last().click();
+
+    await expect(page).toHaveURL(/\/login$/);
+    expect(pageErrors).toEqual([]);
+  });
+
   test('Scenario A & B: Viewer runs Product Comparison, Payment Investigation, and is blocked from Protected Retry', async ({
     page,
   }) => {

@@ -2,6 +2,7 @@ import { NextFunction, Request, Response } from 'express';
 import jwt from 'jsonwebtoken';
 import mongoose from 'mongoose';
 import { env } from '../config/env';
+import { SessionModel } from '../models/Session.model';
 import { UserModel, UserRole, UserStatus } from '../models/User.model';
 import { recordAuditEvent } from '../modules/audit/audit.service';
 import { asyncHandler } from '../utils/asyncHandler';
@@ -18,6 +19,7 @@ declare global {
   namespace Express {
     interface Request {
       authUser?: AuthenticatedUser;
+      authSessionId?: string;
     }
   }
 }
@@ -62,13 +64,31 @@ export const authenticate = asyncHandler(
       !payload ||
       typeof payload !== 'object' ||
       typeof payload.sub !== 'string' ||
-      !mongoose.isObjectIdOrHexString(payload.sub)
+      !mongoose.isObjectIdOrHexString(payload.sub) ||
+      typeof payload.jti !== 'string' ||
+      payload.jti.length === 0
     ) {
       res.status(401).json({
         success: false,
         error: {
           code: 'INVALID_TOKEN',
           message: 'Invalid authentication token',
+        },
+      });
+      return;
+    }
+
+    const session = await SessionModel.findOne({
+      sessionId: payload.jti,
+      userId: payload.sub,
+    }).lean();
+
+    if (!session || session.revokedAt !== null || session.expiresAt.getTime() <= Date.now()) {
+      res.status(401).json({
+        success: false,
+        error: {
+          code: 'SESSION_REVOKED',
+          message: 'Session has been revoked or expired. Please sign in again.',
         },
       });
       return;
@@ -106,6 +126,7 @@ export const authenticate = asyncHandler(
       return;
     }
 
+    req.authSessionId = payload.jti;
     req.authUser = {
       id: String(user._id),
       name: user.name,

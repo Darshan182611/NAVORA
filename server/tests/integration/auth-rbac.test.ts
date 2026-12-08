@@ -6,7 +6,7 @@ process.env.JWT_SECRET = 'test_jwt_secret_at_least_32_characters_long';
 process.env.JWT_EXPIRES_IN = '1h';
 process.env.AUTH_COOKIE_NAME = 'navora_auth';
 process.env.CSRF_COOKIE_NAME = 'navora_csrf';
-process.env.MOCK_AI = 'true';
+process.env.AI_PROVIDER = 'mock';
 
 import { NextFunction, Request, Response } from 'express';
 import jwt from 'jsonwebtoken';
@@ -16,6 +16,7 @@ import request from 'supertest';
 import { createApp } from '../../src/app';
 import { jwtExpiresInSchema } from '../../src/config/env';
 import { AuditLogModel } from '../../src/models/AuditLog.model';
+import { SessionModel } from '../../src/models/Session.model';
 import { UserModel } from '../../src/models/User.model';
 import { sanitizeAuditMetadata } from '../../src/modules/audit/audit.service';
 import { hashPasswordScrypt } from '../../src/seeds/seedUtils';
@@ -173,10 +174,17 @@ describe('M3 Authentication, CSRF, CORS, and RBAC', () => {
     expect(res.body.error.code).toBe('ACCOUNT_DISABLED');
 
     const disabledUser = await UserModel.findOne({ email: 'disabled@navora.dev' }).lean();
+    const disabledSessionId = 'disabled-session-jti-1';
+    await SessionModel.create({
+      sessionId: disabledSessionId,
+      userId: disabledUser!._id,
+      expiresAt: new Date(Date.now() + 3600_000),
+      revokedAt: null,
+    });
     const forgedTokenForDisabled = jwt.sign(
       { sub: String(disabledUser!._id), role: 'SUPPORT' },
       process.env.JWT_SECRET!,
-      { expiresIn: '1h', issuer: 'navora-api', audience: 'navora-client' },
+      { expiresIn: '1h', issuer: 'navora-api', audience: 'navora-client', jwtid: disabledSessionId },
     );
 
     const meRes = await request(app)
@@ -469,5 +477,70 @@ describe('M3 Authentication, CSRF, CORS, and RBAC', () => {
 
     expect(sanitized.first).toEqual({ status: 'safe', token: '[REDACTED]' });
     expect(sanitized.second).toEqual({ status: 'safe', token: '[REDACTED]' });
+  });
+
+  it('25. Malformed JSON body returns 400 INVALID_JSON without stack trace', async () => {
+    const res = await request(app)
+      .post('/api/v1/auth/login')
+      .set('Content-Type', 'application/json')
+      .send('{"email": "broken"');
+
+    expect(res.status).toBe(400);
+    expect(res.body.success).toBe(false);
+    expect(res.body.error.code).toBe('INVALID_JSON');
+    expect(res.body.stack).toBeUndefined();
+  });
+
+  it('26. Logout revokes server-side session and blocks JWT replay while leaving other active sessions valid', async () => {
+    const sessionA = await loginAs('viewer@navora.dev', 'ViewerPass#2026');
+    const sessionB = await loginAs('viewer@navora.dev', 'ViewerPass#2026');
+
+    expect(sessionA.res.status).toBe(200);
+    expect(sessionB.res.status).toBe(200);
+
+    const logoutRes = await request(app)
+      .post('/api/v1/auth/logout')
+      .set('Cookie', [`navora_auth=${sessionA.authCookie}`, `navora_csrf=${sessionA.csrfCookie}`])
+      .set('X-CSRF-Token', sessionA.csrfCookie!);
+    expect(logoutRes.status).toBe(200);
+
+    const replayA = await request(app)
+      .get('/api/v1/auth/me')
+      .set('Cookie', [`navora_auth=${sessionA.authCookie}`]);
+    expect(replayA.status).toBe(401);
+    expect(replayA.body.error.code).toBe('SESSION_REVOKED');
+
+    const activeB = await request(app)
+      .get('/api/v1/auth/me')
+      .set('Cookie', [`navora_auth=${sessionB.authCookie}`]);
+    expect(activeB.status).toBe(200);
+    expect(activeB.body.data.user.email).toBe('viewer@navora.dev');
+  });
+
+  it('27. Session lookup DB failure fails closed on protected routes', async () => {
+    const session = await loginAs('viewer@navora.dev', 'ViewerPass#2026');
+    const spy = jest.spyOn(SessionModel, 'findOne').mockImplementationOnce(() => {
+      throw new Error('Simulated session store failure');
+    });
+
+    const res = await request(app)
+      .get('/api/v1/auth/me')
+      .set('Cookie', [`navora_auth=${session.authCookie}`]);
+
+    spy.mockRestore();
+    expect(res.status).toBe(500);
+    expect(res.body.success).toBe(false);
+  });
+
+  it('28. Authenticated API responses include Cache-Control: no-store and security headers', async () => {
+    const session = await loginAs('viewer@navora.dev', 'ViewerPass#2026');
+    const res = await request(app)
+      .get('/api/v1/auth/me')
+      .set('Cookie', [`navora_auth=${session.authCookie}`]);
+
+    expect(res.status).toBe(200);
+    expect(res.headers['cache-control']).toContain('no-store');
+    expect(res.headers['x-content-type-options']).toBe('nosniff');
+    expect(res.headers['x-powered-by']).toBeUndefined();
   });
 });

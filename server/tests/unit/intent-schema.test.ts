@@ -2,7 +2,7 @@ process.env.NODE_ENV = 'test';
 process.env.MONGODB_URI = 'mongodb://127.0.0.1:27017/navora-unit';
 process.env.CORS_ORIGIN = 'http://localhost:5173';
 process.env.JWT_SECRET = 'test_jwt_secret_at_least_32_characters_long';
-process.env.MOCK_AI = 'true';
+process.env.AI_PROVIDER = 'mock';
 
 import { envSchema } from '../../src/config/env';
 import { aiIntentOutputSchema, interpretPromptSchema } from '../../src/modules/intent/intent.schema';
@@ -106,14 +106,14 @@ describe('M5 Unit: Intent Schemas & Fail-Fast Env Validation', () => {
     expect(interpretPromptSchema.safeParse({ prompt: 'Compare 3 phones under 30000' }).success).toBe(true);
   });
 
-  it('5. Fails fast when MOCK_AI=false and OPENAI_API_KEY is missing', () => {
+  it('5. Fails fast when AI_PROVIDER=gemini and GEMINI_API_KEY is missing', () => {
     const missingKey = envSchema.safeParse({
       NODE_ENV: 'production',
       PORT: '4000',
       MONGODB_URI: 'mongodb://127.0.0.1:27017/navora',
       CORS_ORIGIN: 'https://navora.example.com',
       JWT_SECRET: 'production_secret_with_at_least_32_characters',
-      MOCK_AI: 'false',
+      AI_PROVIDER: 'gemini',
     });
     expect(missingKey.success).toBe(false);
 
@@ -123,8 +123,8 @@ describe('M5 Unit: Intent Schemas & Fail-Fast Env Validation', () => {
       MONGODB_URI: 'mongodb://127.0.0.1:27017/navora',
       CORS_ORIGIN: 'https://navora.example.com',
       JWT_SECRET: 'production_secret_with_at_least_32_characters',
-      MOCK_AI: 'false',
-      OPENAI_API_KEY: 'sk-test-key',
+      AI_PROVIDER: 'gemini',
+      GEMINI_API_KEY: 'test-gemini-key',
     });
     expect(withKey.success).toBe(true);
   });

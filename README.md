@@ -58,6 +58,8 @@ npm run seed
   cd client
   npm run dev
   ```
+  - Public Landing Page: `http://localhost:5173/`
+  - Login & Operations Console: `http://localhost:5173/login` → `http://localhost:5173/console`
 - **Health Check:** `GET http://localhost:4000/api/v1/health`
 
 ## 5. Run Automated Tests

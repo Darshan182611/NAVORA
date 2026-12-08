@@ -22,7 +22,7 @@ interface NavItem {
 }
 
 const NAV_ITEMS: NavItem[] = [
-  { to: '/', label: 'Command Center', icon: Terminal },
+  { to: '/console', label: 'Command Center', icon: Terminal },
   { to: '/intent', label: 'Intent Processing', icon: Compass },
   { to: '/products', label: 'Product Comparison', icon: Smartphone },
   { to: '/payments', label: 'Payment Investigation', icon: CreditCard },
@@ -78,7 +78,7 @@ export function AppShell({ children }: { children: ReactNode }) {
             <NavLink
               key={item.to}
               to={item.to}
-              end={item.to === '/'}
+              end={item.to === '/console'}
               onClick={() => setMobileNavOpen(false)}
               className={({ isActive }) =>
                 `flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-colors ${

@@ -16,7 +16,7 @@ export function LoginPage() {
   const [submitting, setSubmitting] = useState(false);
 
   if (user) {
-    return <Navigate to="/" replace />;
+    return <Navigate to="/console" replace />;
   }
 
   const handleSubmit = async (e: FormEvent) => {
@@ -25,7 +25,7 @@ export function LoginPage() {
     setSubmitting(true);
     try {
       await signIn(email, password);
-      navigate('/');
+      navigate('/console');
     } catch (err) {
       setError(normalizeApiError(err).message);
     } finally {

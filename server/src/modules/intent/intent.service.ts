@@ -16,7 +16,7 @@ import {
   IntentProviderError,
 } from './providers/intentProvider.interface';
 import { MockIntentProvider } from './providers/mockIntent.provider';
-import { OpenAIIntentProvider } from './providers/openaiIntent.provider';
+import { GeminiIntentProvider } from './providers/geminiIntent.provider';
 
 export interface WorkflowPreviewStep {
   stepId: string;
@@ -56,7 +56,7 @@ export function buildIntentContext(): IntentContext {
 }
 
 export function getDefaultIntentProvider(): IIntentProvider {
-  return env.MOCK_AI ? new MockIntentProvider() : new OpenAIIntentProvider();
+  return env.AI_PROVIDER === 'mock' ? new MockIntentProvider() : new GeminiIntentProvider();
 }
 
 export async function interpretUserIntent(input: {

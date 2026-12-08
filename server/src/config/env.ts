@@ -43,15 +43,13 @@ export const envSchema = z
     JWT_EXPIRES_IN: jwtExpiresInSchema.default('1d'),
     AUTH_COOKIE_NAME: z.string().min(1).default('navora_auth'),
     CSRF_COOKIE_NAME: z.string().min(1).default('navora_csrf'),
+    COOKIE_SAME_SITE: z.enum(['strict', 'lax', 'none']).optional(),
     DEFAULT_CURRENCY: z.literal('INR').default('INR'),
     DEFAULT_TIMEZONE: z.literal('Asia/Kolkata').default('Asia/Kolkata'),
-    OPENAI_MODEL: z.string().min(1).default('gpt-4o-mini'),
-    OPENAI_API_KEY: z.string().optional(),
-    OPENAI_TIMEOUT_MS: z.coerce.number().int().min(1000).max(60000).default(10000),
-    MOCK_AI: z
-      .enum(['true', 'false'])
-      .default('true')
-      .transform((v) => v === 'true'),
+    AI_PROVIDER: z.enum(['mock', 'gemini']).default('mock'),
+    GEMINI_MODEL: z.string().min(1).default('gemini-3.5-flash-lite'),
+    GEMINI_API_KEY: z.string().optional(),
+    GEMINI_TIMEOUT_MS: z.coerce.number().int().min(1000).max(60000).default(10000),
   })
   .superRefine((data, ctx) => {
     if (data.NODE_ENV === 'production' && data.JWT_SECRET.length < 32) {
@@ -61,11 +59,14 @@ export const envSchema = z
         message: 'JWT_SECRET must be at least 32 characters in production',
       });
     }
-    if (!data.MOCK_AI && (!data.OPENAI_API_KEY || data.OPENAI_API_KEY.trim().length === 0)) {
+    if (
+      data.AI_PROVIDER === 'gemini' &&
+      (!data.GEMINI_API_KEY || data.GEMINI_API_KEY.trim().length === 0)
+    ) {
       ctx.addIssue({
         code: z.ZodIssueCode.custom,
-        path: ['OPENAI_API_KEY'],
-        message: 'OPENAI_API_KEY is required when MOCK_AI=false',
+        path: ['GEMINI_API_KEY'],
+        message: 'GEMINI_API_KEY is required when AI_PROVIDER=gemini',
       });
     }
   });

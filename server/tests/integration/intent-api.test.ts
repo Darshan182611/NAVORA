@@ -6,7 +6,7 @@ process.env.JWT_SECRET = 'test_jwt_secret_at_least_32_characters_long';
 process.env.JWT_EXPIRES_IN = '1h';
 process.env.AUTH_COOKIE_NAME = 'navora_auth';
 process.env.CSRF_COOKIE_NAME = 'navora_csrf';
-process.env.MOCK_AI = 'true';
+process.env.AI_PROVIDER = 'mock';
 
 import { MongoMemoryServer } from 'mongodb-memory-server';
 import mongoose from 'mongoose';
@@ -185,7 +185,9 @@ describe('M5 Integration: AI Intent Interpretation & M4 Pipeline', () => {
       .set('Cookie', [`navora_auth=${viewer.authCookie}`, `navora_csrf=${viewer.csrfCookie}`])
       .set('X-CSRF-Token', viewer.csrfCookie);
 
-    expect(execRes.status).toBe(200);
+    expect(execRes.status).toBe(403);
+    expect(execRes.body.success).toBe(false);
+    expect(execRes.body.error.code).toBe('PERMISSION_DENIED');
     expect(execRes.body.data.workflow.status).toBe('FAILED');
     expect(execRes.body.data.workflow.errorCode).toBe('PERMISSION_DENIED');
   });
@@ -303,5 +305,26 @@ describe('M5 Integration: AI Intent Interpretation & M4 Pipeline', () => {
 
     expect(res.status).toBe(403);
     expect(res.body.error.code).toBe('CSRF_INVALID');
+  });
+
+  it('9. Executing retry on already SUCCESS transaction TXN-1043 returns 409 TRANSACTION_INELIGIBLE', async () => {
+    const support = await loginAs('support@navora.dev', 'NavoraSupport#2026');
+    const interpRes = await request(app)
+      .post('/api/v1/workflows/interpret')
+      .set('Cookie', [`navora_auth=${support.authCookie}`, `navora_csrf=${support.csrfCookie}`])
+      .set('X-CSRF-Token', support.csrfCookie)
+      .send({ prompt: 'Retry transaction TXN-1043.' });
+
+    expect(interpRes.status).toBe(201);
+
+    const execRes = await request(app)
+      .post(`/api/v1/workflows/${interpRes.body.data.workflowId}/execute`)
+      .set('Cookie', [`navora_auth=${support.authCookie}`, `navora_csrf=${support.csrfCookie}`])
+      .set('X-CSRF-Token', support.csrfCookie);
+
+    expect(execRes.status).toBe(409);
+    expect(execRes.body.success).toBe(false);
+    expect(execRes.body.error.code).toBe('TRANSACTION_INELIGIBLE');
+    expect(execRes.body.data.workflow.status).toBe('FAILED');
   });
 });
